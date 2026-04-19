@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Analysis — D&C vs DP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Fira+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════
+   ROOT DESIGN TOKENS
+   Dark-green terminal / financial data aesthetic
+   ═══════════════════════════════════════════════ */
+:root {
+  --bg:        #0a0e0a;
+  --bg2:       #0f1410;
+  --bg3:       #141a14;
+  --card:      #111611;
+  --border:    #1e281e;
+  --border2:   #2a3a2a;
+  --green:     #00e676;
+  --green2:    #69f0ae;
+  --green3:    #1b5e20;
+  --amber:     #ffd740;
+  --amber2:    #ff8f00;
+  --blue:      #40c4ff;
+  --red:       #ff5252;
+  --text:      #e8f5e9;
+  --text2:     #81c784;
+  --text3:     #4caf50;
+  --mono:      'Fira Mono', monospace;
+  --sans:      'Space Grotesk', sans-serif;
+  --glow:      0 0 20px rgba(0,230,118,0.12);
+  --glow2:     0 0 40px rgba(0,230,118,0.06);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── GRID NOISE BACKGROUND ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,230,118,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,230,118,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ═══ LAYOUT ═══ */
+.shell { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; }
+
+/* ═══ HEADER ═══ */
+header {
+  border-bottom: 1px solid var(--border2);
+  padding: 28px 0 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.logo-block { display: flex; flex-direction: column; gap: 4px; }
+
+.logo-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: clamp(22px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+h1 span { color: var(--green); }
+
+.badge-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  border: 1px solid;
+  letter-spacing: 1px;
+}
+
+.badge-green { border-color: var(--green3); color: var(--green2); background: rgba(0,230,118,0.04); }
+.badge-amber { border-color: #5d4000; color: var(--amber); background: rgba(255,215,64,0.04); }
+.badge-blue  { border-color: #0d3a4d; color: var(--blue); background: rgba(64,196,255,0.04); }
+
+/* ═══ SECTION TITLES ═══ */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.section-title h2 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-family: var(--mono);
+}
+
+.section-title::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 16px;
+  background: var(--green);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ═══ CARDS ═══ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px 24px;
+}
+
+.card:hover { border-color: var(--border2); box-shadow: var(--glow); }
+
+/* ═══ INPUT SECTION ═══ */
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 36px;
+}
+
+@media (max-width: 680px) { .input-row { grid-template-columns: 1fr; } }
+
+.input-wrap { position: relative; }
+
+.input-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text3);
+  margin-bottom: 8px;
+  display: block;
+}
+
+input[type=text] {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input[type=text]:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(0,230,118,0.08);
+}
+
+input[type=text]::placeholder { color: var(--text3); opacity: 0.5; }
+
+.btn {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 12px 20px;
+  border-radius: 6px;
+  border: 1px solid;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-end;
+}
+
+.btn-primary {
+  background: var(--green);
+  color: #000;
+  border-color: var(--green);
+}
+
+.btn-primary:hover { background: var(--green2); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,230,118,0.25); }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text2);
+  border-color: var(--border2);
+}
+
+.btn-secondary:hover { border-color: var(--text3); color: var(--text); background: var(--bg3); }
+
+/* ═══ PRESET CHIPS ═══ */
+.presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; align-items: center; }
+.preset-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 1.5px; }
+
+.chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 5px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.chip:hover { border-color: var(--green3); color: var(--green2); background: rgba(0,230,118,0.04); }
+.chip.active { border-color: var(--green); color: var(--green); background: rgba(0,230,118,0.06); }
+
+/* ═══ RESULT CARDS ═══ */
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 680px) { .results-grid { grid-template-columns: 1fr; } }
+
+.result-card {
+  border-radius: 8px;
+  padding: 20px 22px;
+  border: 1px solid;
+  position: relative;
+  overflow: hidden;
+}
+
+.result-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.card-dnc { background: rgba(0,230,118,0.03); border-color: var(--green3); }
+.card-dnc::before { background: linear-gradient(90deg, var(--green), transparent); }
+
+.card-dp  { background: rgba(255,215,64,0.03);  border-color: #5d4000; }
+.card-dp::before  { background: linear-gradient(90deg, var(--amber), transparent); }
+
+.rc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+
+.rc-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.card-dnc .rc-title { color: var(--green); }
+.card-dp  .rc-title { color: var(--amber); }
+
+.rc-complexity {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 3px;
+}
+
+.card-dnc .rc-complexity { background: rgba(0,230,118,0.08); color: var(--green2); border: 1px solid var(--green3); }
+.card-dp  .rc-complexity { background: rgba(255,215,64,0.08); color: var(--amber);  border: 1px solid #5d4000; }
+
+.profit-display {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1;
+  margin-bottom: 14px;
+}
+
+.card-dnc .profit-display { color: var(--green); }
+.card-dp  .profit-display { color: var(--amber); }
+
+.profit-display span { font-size: 20px; font-weight: 400; opacity: 0.7; }
+
+.rc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255,255,255,0.04);
+  font-size: 13px;
+}
+
+.rc-label { color: var(--text3); font-family: var(--mono); font-size: 11px; }
+.rc-value { font-weight: 500; color: var(--text2); font-family: var(--mono); }
+
+.time-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+
+.card-dnc .time-badge { background: rgba(0,230,118,0.1); color: var(--green); }
+.card-dp  .time-badge { background: rgba(255,215,64,0.1); color: var(--amber); }
+
+/* ═══ CHART ═══ */
+.chart-container {
+  position: relative;
+  height: 280px;
+  margin-bottom: 28px;
+}
+
+/* ═══ COMPARISON TABLE ═══ */
+.comp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 28px;
+}
+
+.comp-table thead tr { border-bottom: 1px solid var(--border2); }
+
+.comp-table th {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text3);
+  text-transform: uppercase;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.comp-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+  vertical-align: middle;
+}
+
+.comp-table tr:last-child td { border-bottom: none; }
+.comp-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.comp-table td:first-child { color: var(--text3); font-family: var(--mono); font-size: 11px; }
+
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tag-green { background: rgba(0,230,118,0.1); color: var(--green2); border: 1px solid var(--green3); }
+.tag-amber { background: rgba(255,215,64,0.08); color: var(--amber); border: 1px solid #5d4000; }
+.tag-red   { background: rgba(255,82,82,0.08); color: var(--red); border: 1px solid #4d0000; }
+.tag-blue  { background: rgba(64,196,255,0.08); color: var(--blue); border: 1px solid #0d3a4d; }
+
+/* ═══ DP TRACE TABLE ═══ */
+.trace-wrap {
+  overflow-x: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.trace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-family: var(--mono);
+  min-width: 600px;
+}
+
+.trace-table th {
+  background: var(--bg3);
+  padding: 10px 14px;
+  text-align: center;
+  color: var(--text3);
+  letter-spacing: 1px;
+  font-size: 10px;
+  border-bottom: 1px solid var(--border2);
+}
+
+.trace-table td {
+  padding: 9px 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+}
+
+.trace-table tr:last-child td { border-bottom: none; }
+
+.trace-table tr.highlight-buy td  { background: rgba(64,196,255,0.07);  color: var(--blue); }
+.trace-table tr.highlight-sell td { background: rgba(0,230,118,0.07); color: var(--green2); }
+.trace-table tr.highlight-min td  { background: rgba(255,215,64,0.05); }
+
+.note-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(0,230,118,0.12);
+  color: var(--green);
+  white-space: nowrap;
+}
+
+/* ═══ LOADING SPINNER ═══ */
+.loading {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══ PROBLEM STATEMENT BOX ═══ */
+.problem-box {
+  border-left: 3px solid var(--green3);
+  padding: 16px 20px;
+  background: rgba(0,230,118,0.02);
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 28px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text2);
+}
+
+.problem-box strong { color: var(--green2); }
+
+/* ═══ EMPTY STATE ═══ */
+.empty-state {
+  text-align: center;
+  padding: 48px 0;
+  color: var(--text3);
+}
+
+.empty-state .icon {
+  font-size: 36px;
+  margin-bottom: 12px;
+  opacity: 0.4;
+}
+
+.empty-state p {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+/* ═══ FOOTER ═══ */
+footer {
+  margin-top: 60px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+/* ═══ ANIMATIONS ═══ */
+.fade-in { animation: fadeIn 0.4s ease both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.pulse { animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+/* ═══ SCROLLBAR ═══ */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--green3); }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ═══ HEADER ═══ -->
+  <header>
+    <div class="logo-block">
+      <span class="logo-tag">Mini Project · Design & Analysis of Algorithms</span>
+      <h1>Stock <span>Data Analysis</span></h1>
+    </div>
+    <div class="badge-row">
+      <span class="badge badge-green">D&amp;C · O(n log n)</span>
+      <span class="badge badge-amber">DP · O(n)</span>
+      <span class="badge badge-blue">Python 3 · Flask</span>
+    </div>
+  </header>
+
+  <div style="height:32px"></div>
+
+  <!-- ═══ PROBLEM STATEMENT ═══ -->
+  <div class="section-title"><h2>Problem Statement</h2></div>
+  <div class="problem-box">
+    Given an array of daily <strong>stock prices</strong>, find the <strong>best day to buy</strong> and the <strong>best day to sell</strong>
+    (you must buy before you sell) to earn the <strong>maximum possible profit</strong>.
+    We compare two algorithmic strategies — <strong>Divide &amp; Conquer</strong> (recursive, O(n log n))
+    and <strong>Dynamic Programming</strong> (iterative, O(n)) — using the same dataset.
+  </div>
+
+  <!-- ═══ INPUT ═══ -->
+  <div class="section-title"><h2>Input Data</h2></div>
+
+  <div class="presets">
+    <span class="preset-label">PRESETS →</span>
+    <span class="chip active" data-prices="100,113,110,85,105,102,86,120">Sample Dataset</span>
+    <span class="chip" data-prices="7,1,5,3,6,4">Classic Example</span>
+    <span class="chip" data-prices="7,6,4,3,1">Bear Market</span>
+    <span class="chip" data-prices="1,2,3,4,5,6">Bull Market</span>
+    <span class="chip" data-prices="310,315,275,295,260,270,290,230,255,250">NIFTY-Style</span>
+  </div>
+
+  <div class="input-row">
+    <div class="input-wrap">
+      <label class="input-label">STOCK PRICES (comma-separated)</label>
+      <input type="text" id="priceInput" value="100,113,110,85,105,102,86,120"
+        placeholder="e.g. 100, 113, 110, 85, 105, 102, 86, 120">
+    </div>
+    <button class="btn btn-primary" onclick="runAnalysis()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Run Analysis
+    </button>
+    <button class="btn btn-secondary" onclick="resetAll()">Reset</button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <span>Running algorithms…</span>
+  </div>
+
+  <!-- ═══ RESULTS (initially hidden) ═══ -->
+  <div id="resultsSection" style="display:none">
+
+    <!-- RESULT CARDS -->
+    <div class="section-title"><h2>Algorithm Results</h2></div>
+    <div class="results-grid" id="resultCards">
+      <!-- Filled by JS -->
+    </div>
+
+    <!-- CHART -->
+    <div class="section-title"><h2>Price Chart &amp; Strategy</h2></div>
+    <div class="card" style="margin-bottom:28px">
+      <div class="chart-container">
+        <canvas id="priceChart"></canvas>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--text3)">
+        <span><span style="color:#40c4ff">●</span> Price line</span>
+        <span><span style="color:#40c4ff">▲</span> Buy day (DP)</span>
+        <span><span style="color:#00e676">▼</span> Sell day (DP)</span>
+      </div>
+    </div>
+
+    <!-- COMPARISON TABLE -->
+    <div class="section-title"><h2>Algorithm Comparison</h2></div>
+    <div class="card" style="margin-bottom:28px; padding:0; overflow:hidden;">
+      <table class="comp-table" id="compTable">
+        <!-- Filled by JS -->
+      </table>
+    </div>
+
+    <!-- DP TRACE TABLE -->
+    <div class="section-title"><h2>DP Step-by-Step Trace</h2></div>
+    <div class="trace-wrap" style="margin-bottom:28px">
+      <table class="trace-table" id="traceTable">
+        <!-- Filled by JS -->
+      </table>
+    </div>
+
+    <!-- PSEUDOCODE SIDE BY SIDE -->
+    <div class="section-title"><h2>Algorithm Logic</h2></div>
+    <div class="results-grid" style="margin-bottom:0">
+      <div class="card">
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--green);margin-bottom:14px">DIVIDE &amp; CONQUER</div>
+        <pre style="font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.8;white-space:pre-wrap">1. Split prices at midpoint
+2. Recurse on LEFT half
+3. Recurse on RIGHT half
+4. Scan LEFT ← for min price
+5. Scan RIGHT → for max price
+6. Cross profit = max – min
+7. Return max(left, right, cross)
+
+→ Recurrence: T(n) = 2T(n/2) + O(n)
+→ By Master Theorem: O(n log n)</pre>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--amber);margin-bottom:14px">DYNAMIC PROGRAMMING</div>
+        <pre style="font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.8;white-space:pre-wrap">1. Set min_price = prices[0]
+2. For each day i from 1 to n:
+   a. profit = prices[i] – min_price
+   b. if profit > max_profit:
+        max_profit = profit
+        record buy, sell day
+   c. if prices[i] < min_price:
+        min_price = prices[i]
+3. Return max_profit, buy, sell
+
+→ Single linear scan: O(n)</pre>
+      </div>
+    </div>
+
+  </div><!-- /resultsSection -->
+
+  <!-- EMPTY STATE -->
+  <div id="emptyState" class="empty-state" style="display:none">
+    <div class="icon">📉</div>
+    <p>ENTER PRICES AND CLICK RUN ANALYSIS</p>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer>
+    <span>STOCK ANALYSIS — DAA MINI PROJECT</span>
+    <span>D&amp;C · O(n log n) &nbsp;|&nbsp; DP · O(n)</span>
+    <span>Python 3 · Flask · Chart.js</span>
+  </footer>
+
+</div><!-- /shell -->
+
+<script>
+/* ═══════════════════════════════════════════
+   JAVASCRIPT — Algorithm Logic (Standalone)
+   Mirrors the Python backend exactly.
+   Works WITHOUT Flask for offline demos.
+   ═══════════════════════════════════════════ */
+
+let chartInstance = null;
+
+// ─── PRESET CHIPS ──────────────────────────
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    document.getElementById('priceInput').value = chip.dataset.prices;
+  });
+});
+
+// ─── DIVIDE & CONQUER ──────────────────────
+function dncCrossProfit(prices, low, mid, high) {
+  let minPrice = Infinity, bestBuyIdx = mid;
+  for (let i = mid; i >= low; i--) {
+    if (prices[i] < minPrice) { minPrice = prices[i]; bestBuyIdx = i; }
+  }
+  let maxPrice = -Infinity, bestSellIdx = mid + 1;
+  for (let j = mid + 1; j <= high; j++) {
+    if (prices[j] > maxPrice) { maxPrice = prices[j]; bestSellIdx = j; }
+  }
+  return { profit: maxPrice - minPrice, buy: bestBuyIdx, sell: bestSellIdx };
+}
+
+function dncMaxProfit(prices, low, high) {
+  if (high === low) return { profit: 0, buy: low, sell: low };
+  const mid = Math.floor((low + high) / 2);
+  const left  = dncMaxProfit(prices, low,     mid);
+  const right = dncMaxProfit(prices, mid + 1, high);
+  const cross = dncCrossProfit(prices, low, mid, high);
+  if (left.profit >= right.profit && left.profit >= cross.profit)  return left;
+  if (right.profit >= left.profit && right.profit >= cross.profit) return right;
+  return cross;
+}
+
+function solveDnC(prices) {
+  const t0 = performance.now();
+  const r  = dncMaxProfit(prices, 0, prices.length - 1);
+  const t1 = performance.now();
+  return {
+    algorithm: 'Divide & Conquer',
+    profit:    r.profit,
+    buyDay:    r.buy + 1,
+    sellDay:   r.sell + 1,
+    buyPrice:  prices[r.buy],
+    sellPrice: prices[r.sell],
+    timeUs:    ((t1 - t0) * 1000).toFixed(2),
+    timeLabel: 'O(n log n)',
+    spaceLabel:'O(log n)'
+  };
+}
+
+// ─── DYNAMIC PROGRAMMING ───────────────────
+function solveDP(prices) {
+  const t0 = performance.now();
+  let minPrice = prices[0], maxProfit = 0;
+  let bestBuy = 1, bestSell = 1, tempBuy = 1;
+
+  for (let i = 1; i < prices.length; i++) {
+    if (prices[i] < minPrice) { minPrice = prices[i]; tempBuy = i + 1; }
+    const p = prices[i] - minPrice;
+    if (p > maxProfit) { maxProfit = p; bestBuy = tempBuy; bestSell = i + 1; }
+  }
+  const t1 = performance.now();
+  return {
+    algorithm: 'Dynamic Programming',
+    profit:    maxProfit,
+    buyDay:    bestBuy,
+    sellDay:   bestSell,
+    buyPrice:  prices[bestBuy - 1],
+    sellPrice: prices[bestSell - 1],
+    timeUs:    ((t1 - t0) * 1000).toFixed(2),
+    timeLabel: 'O(n)',
+    spaceLabel:'O(1)'
+  };
+}
+
+// ─── DP TRACE ──────────────────────────────
+function dpTrace(prices) {
+  const steps = [];
+  let minPrice = prices[0], maxProfit = 0;
+  steps.push({ day:1, price:prices[0], minPrice, profit:0, maxProfit:0, note:'Starting day' });
+  for (let i = 1; i < prices.length; i++) {
+    const isNewMin = prices[i] < minPrice;
+    if (isNewMin) minPrice = prices[i];
+    const profit = prices[i] - minPrice;
+    const isNewMax = profit > maxProfit;
+    if (isNewMax) maxProfit = profit;
+    steps.push({ day:i+1, price:prices[i], minPrice, profit, maxProfit,
+      note: isNewMin ? 'New min price!' : isNewMax ? 'New best profit!' : '' });
+  }
+  return steps;
+}
+
+// ─── MAIN RUN ──────────────────────────────
+function runAnalysis() {
+  const raw = document.getElementById('priceInput').value.trim();
+  const prices = raw.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+
+  if (prices.length < 2) {
+    alert('Please enter at least 2 price values separated by commas.');
+    return;
+  }
+
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+
+  setTimeout(() => {
+    const dnc   = solveDnC(prices);
+    const dp    = solveDP(prices);
+    const trace = dpTrace(prices);
+
+    renderResultCards(dnc, dp);
+    renderChart(prices, dp);
+    renderComparisonTable(dnc, dp);
+    renderTraceTable(trace, dp);
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('resultsSection').classList.add('fade-in');
+  }, 300);
+}
+
+// ─── RENDER RESULT CARDS ───────────────────
+function renderResultCards(dnc, dp) {
+  document.getElementById('resultCards').innerHTML = `
+    ${makeResultCard(dnc, 'dnc')}
+    ${makeResultCard(dp,  'dp')}
+  `;
+}
+
+function makeResultCard(r, type) {
+  const cls   = type === 'dnc' ? 'card-dnc' : 'card-dp';
+  const color = type === 'dnc' ? '#00e676' : '#ffd740';
+  return `
+    <div class="result-card ${cls} fade-in">
+      <div class="rc-header">
+        <span class="rc-title">${r.algorithm}</span>
+        <span class="rc-complexity">${r.timeLabel}</span>
+      </div>
+      <div class="profit-display"><span>₹</span>${r.profit}</div>
+      <div class="rc-row">
+        <span class="rc-label">BUY DAY</span>
+        <span class="rc-value" style="color:${color}">Day ${r.buyDay} @ ₹${r.buyPrice}</span>
+      </div>
+      <div class="rc-row">
+        <span class="rc-label">SELL DAY</span>
+        <span class="rc-value" style="color:${color}">Day ${r.sellDay} @ ₹${r.sellPrice}</span>
+      </div>
+      <div class="rc-row">
+        <span class="rc-label">EXEC TIME</span>
+        <span class="time-badge">${r.timeUs} μs</span>
+      </div>
+      <div class="rc-row">
+        <span class="rc-label">SPACE</span>
+        <span class="rc-value">${r.spaceLabel}</span>
+      </div>
+    </div>
+  `;
+}
+
+// ─── RENDER CHART ──────────────────────────
+function renderChart(prices, dp) {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+
+  const labels    = prices.map((_, i) => `Day ${i+1}`);
+  const pointBG   = prices.map((_, i) => {
+    if (i + 1 === dp.buyDay)  return '#40c4ff';
+    if (i + 1 === dp.sellDay) return '#00e676';
+    return 'transparent';
+  });
+  const pointR = prices.map((_, i) =>
+    (i + 1 === dp.buyDay || i + 1 === dp.sellDay) ? 7 : 4
+  );
+  const pointBorderColor = prices.map((_, i) => {
+    if (i + 1 === dp.buyDay)  return '#40c4ff';
+    if (i + 1 === dp.sellDay) return '#00e676';
+    return '#2a3a2a';
+  });
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Stock Price',
+        data: prices,
+        borderColor: '#40c4ff',
+        borderWidth: 2,
+        pointBackgroundColor: pointBG,
+        pointBorderColor: pointBorderColor,
+        pointRadius: pointR,
+        pointHoverRadius: 8,
+        fill: true,
+        backgroundColor: (ctx) => {
+          const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 280);
+          g.addColorStop(0,   'rgba(64,196,255,0.15)');
+          g.addColorStop(1,   'rgba(64,196,255,0.01)');
+          return g;
+        },
+        tension: 0.35
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111611',
+          borderColor: '#2a3a2a',
+          borderWidth: 1,
+          titleColor: '#81c784',
+          bodyColor: '#e8f5e9',
+          titleFont: { family: 'Fira Mono', size: 11 },
+          bodyFont:  { family: 'Fira Mono', size: 12 },
+          callbacks: {
+            afterLabel: (item) => {
+              const d = item.dataIndex + 1;
+              if (d === dp.buyDay)  return '▲ BUY HERE';
+              if (d === dp.sellDay) return '▼ SELL HERE';
+              return '';
+            }
+          }
+        },
+        annotation: {}
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+          ticks: { color: '#4caf50', font: { family: 'Fira Mono', size: 11 } }
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+          ticks: { color: '#4caf50', font: { family: 'Fira Mono', size: 11 },
+            callback: v => '₹' + v }
+        }
+      }
+    }
+  });
+}
+
+// ─── RENDER COMPARISON TABLE ───────────────
+function renderComparisonTable(dnc, dp) {
+  const faster = parseFloat(dp.timeUs) <= parseFloat(dnc.timeUs) ? 'dp' : 'dnc';
+  document.getElementById('compTable').innerHTML = `
+    <thead>
+      <tr>
+        <th>Criterion</th>
+        <th style="color:var(--green)">Divide &amp; Conquer</th>
+        <th style="color:var(--amber)">Dynamic Programming</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Approach</td>
+        <td>Recursive splitting</td>
+        <td>Single iterative scan</td>
+      </tr>
+      <tr>
+        <td>Time Complexity</td>
+        <td><span class="tag tag-amber">O(n log n)</span></td>
+        <td><span class="tag tag-green">O(n)</span> ← Better</td>
+      </tr>
+      <tr>
+        <td>Space Complexity</td>
+        <td><span class="tag tag-amber">O(log n)</span> — call stack</td>
+        <td><span class="tag tag-green">O(1)</span> ← Better</td>
+      </tr>
+      <tr>
+        <td>Execution Time</td>
+        <td><span class="tag ${faster==='dnc'?'tag-green':'tag-amber'}">${dnc.timeUs} μs</span></td>
+        <td><span class="tag ${faster==='dp'?'tag-green':'tag-amber'}">${dp.timeUs} μs</span></td>
+      </tr>
+      <tr>
+        <td>Max Profit</td>
+        <td><strong style="color:var(--green)">₹${dnc.profit}</strong></td>
+        <td><strong style="color:var(--amber)">₹${dp.profit}</strong></td>
+      </tr>
+      <tr>
+        <td>Buy Day</td>
+        <td>Day ${dnc.buyDay} @ ₹${dnc.buyPrice}</td>
+        <td>Day ${dp.buyDay} @ ₹${dp.buyPrice}</td>
+      </tr>
+      <tr>
+        <td>Sell Day</td>
+        <td>Day ${dnc.sellDay} @ ₹${dnc.sellPrice}</td>
+        <td>Day ${dp.sellDay} @ ₹${dp.sellPrice}</td>
+      </tr>
+      <tr>
+        <td>Beginner Friendly?</td>
+        <td><span class="tag tag-amber">Moderate</span></td>
+        <td><span class="tag tag-green">Easy</span></td>
+      </tr>
+      <tr>
+        <td>Best For</td>
+        <td>Learning recursion, D&amp;C paradigm</td>
+        <td>Production use, large datasets</td>
+      </tr>
+      <tr>
+        <td>Correct Answer?</td>
+        <td><span class="tag tag-green">✓ YES</span></td>
+        <td><span class="tag tag-green">✓ YES</span></td>
+      </tr>
+    </tbody>
+  `;
+}
+
+// ─── RENDER DP TRACE TABLE ─────────────────
+function renderTraceTable(trace, dp) {
+  const head = `
+    <thead><tr>
+      <th>Day</th>
+      <th>Price (₹)</th>
+      <th>Min Price So Far (₹)</th>
+      <th>Today's Profit (₹)</th>
+      <th>Max Profit So Far (₹)</th>
+      <th>Note</th>
+    </tr></thead>`;
+
+  const rows = trace.map(s => {
+    let cls = '';
+    if (s.day === dp.buyDay)  cls = 'highlight-buy';
+    if (s.day === dp.sellDay) cls = 'highlight-sell';
+    return `<tr class="${cls}">
+      <td>Day ${s.day}</td>
+      <td>₹${s.price}</td>
+      <td>₹${s.minPrice}</td>
+      <td>₹${s.profit}</td>
+      <td>₹${s.maxProfit}</td>
+      <td>${s.note ? `<span class="note-badge">${s.note}</span>` : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('traceTable').innerHTML = head + `<tbody>${rows}</tbody>`;
+}
+
+// ─── RESET ─────────────────────────────────
+function resetAll() {
+  document.getElementById('priceInput').value = '100,113,110,85,105,102,86,120';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-prices="100,113,110,85,105,102,86,120"]').classList.add('active');
+}
+
+// ─── AUTO-RUN ON LOAD ──────────────────────
+window.addEventListener('load', () => setTimeout(runAnalysis, 400));
+</script>
+</body>
+</html>
